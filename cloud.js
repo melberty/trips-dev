@@ -13,7 +13,10 @@
 
   const css = document.createElement('style');
   css.textContent = `
-.clf{display:grid;gap:12px}.clf label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.sheet form.clf{display:grid;gap:12px}.clf label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.sheet form.clf button.go{width:100%;height:auto;min-height:52px;border-radius:16px;display:block}
+.sheet form.clf button.quiet{width:auto;height:auto;min-height:44px;border-radius:0;background:none;color:var(--go);display:block;font-size:16px;justify-self:center}
+.clg .gc{margin:0}.ms .clav{filter:none;opacity:1}
 .clf input,.clm input,.clm textarea{font:inherit;min-height:48px;padding:6px 14px;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;width:100%;box-sizing:border-box}
 .cll{display:grid;gap:12px}
 .cli{background:var(--card);border:1.5px solid var(--line);border-radius:16px;overflow:hidden;display:grid}
@@ -56,6 +59,26 @@
     d.addEventListener('click', e => { if (e.target.closest('[data-x]')) d.close(); });
     d.addEventListener('close', () => d.remove());
     document.body.append(d); d.showModal(); return d;
+  };
+  const COLS = ['#0f6f78', '#a9573f', '#7a3b33', '#2f6b4f'];
+  const av = (id, name) => { let h = 0; for (const c of String(id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return `<span class="mini clav" aria-hidden="true"><u style="background:${COLS[h % 4]}">${H.esc((name || '?').trim()[0].toUpperCase())}</u></span>`; };
+  const ICON = '<svg class="ic" viewBox="0 0 32 32" aria-hidden="true"><path d="M8 5h16a5 5 0 0 1 5 5v8a5 5 0 0 1-5 5h1l4 5-11-5H8a5 5 0 0 1-5-5v-8a5 5 0 0 1 5-5z" fill="currentColor"/></svg>';
+  // Same sheet as the trip chat: handle, bubbles, quick replies, round send button.
+  const talk = (title, quick, list, send, host) => {
+    const d = document.createElement('dialog'); d.className = 'sheet cls'; d.setAttribute('aria-label', title);
+    d.innerHTML = `<div class="grab"><i></i><b>${H.esc(title)}</b><button type="button" class="x" aria-label="Close chat">${X}</button></div><div class="log" aria-live="polite"></div><div class="quick">${quick.map(q => `<button type="button">${H.esc(q)}</button>`).join('')}</div><form><input type="text" maxlength="500" placeholder="Say something" aria-label="Your message" autocomplete="off" enterkeyhint="send"><button aria-label="Send"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 26V7M8 14l8-8 8 8" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form><small>Everyone on this board can see what you send.</small>`;
+    const log = d.querySelector('.log'), inp = d.querySelector('input'); let n = -1;
+    const show = () => {
+      const a = list(), end = log.scrollHeight - log.clientHeight - log.scrollTop < 60, grew = a.length !== n; n = a.length;
+      log.innerHTML = a.length ? a.map((m, i) => m.me ? `<div class="ms me"><span>${H.esc(m.x)}</span></div>` : `<div class="ms">${a[i - 1] && a[i - 1].id === m.id && !a[i - 1].me ? '<span class="mini" aria-hidden="true" style="visibility:hidden"><u></u></span>' : av(m.id, m.n)}<span><small>${H.esc(m.n)}</small>${H.esc(m.x)}</span></div>`).join('') : '<b class="sec">Nothing yet. Say something to get it started.</b>';
+      if (end || grew) log.scrollTop = log.scrollHeight;
+    };
+    const go = t => { t = String(t).trim().slice(0, 500); if (!t) return; H.buzz(20); send(t); };
+    d.querySelector('form').addEventListener('submit', e => { e.preventDefault(); go(inp.value); inp.value = ''; });
+    d.querySelector('.quick').addEventListener('mousedown', e => e.preventDefault());
+    d.addEventListener('click', e => { if (e.target.closest('.x')) return d.close(); const q = e.target.closest('.quick button'); if (q) go(q.textContent); });
+    host.addEventListener('clload', show); d.addEventListener('close', () => { host.removeEventListener('clload', show); d.remove(); });
+    document.body.append(d); d.showModal(); show();
   };
   const who = async () => {
     const { data } = await sb.auth.getSession(); user = (data && data.session && data.session.user) || null;
@@ -153,14 +176,12 @@
       d.innerHTML = `<div class="evh bdh">${I && H.IMG[I.p] ? `<img class="bdph" src="${H.IMG[I.p]}" alt="">` : `<span class="bdbg" aria-hidden="true">${I ? I.e : '\u2728'}</span>`}<button type="button" class="evx" data-x aria-label="Close">${X}</button><div><small>Shared dream board</small><h1>${H.esc(P ? P.name : b.n)}</h1></div></div>
 <div class="evb">${gone ? `<p class="bd0">You're no longer on this board.</p>` : !P ? `<p class="bd0">Loading</p>` : `
 <p style="text-align:center;margin:0">${ppl.length ? `With ${H.esc(list(ppl))}` : 'Just you so far. Invite someone to vote.'}</p>
+<button type="button" class="gc bdgc" data-chat>${ICON}<span class="gct">Group chat<small>${msgs.length ? `${H.esc(nm(msgs[msgs.length - 1].user_id))}: ${H.esc(msgs[msgs.length - 1].body.slice(0, 40))}` : 'Say something to get it started'}</small></span></button>
 <div class="clo"><button type="button" class="pick" data-inv>Invite friends</button>${I ? '<button type="button" class="pick" data-add>Add more ideas</button>' : ''}</div>
 <b class="evq">${rows.length ? 'Most loved first' : 'Nothing here yet'}</b>
 <div class="cll">${rows.map(({ x, up, dn, mine, nc }) => `<div class="cli"><a data-rl="gyg" href="${H.esc(x.u)}?partner_id=${H.GYG}&cmp=board" target="_blank" rel="noopener sponsored">${H.bdPic(x)}<span><b>${H.esc(x.n)}</b><small>${x.p ? `From $${x.p}` : 'See the price'}${x.by && x.by !== P.owner_id ? `, added by ${H.esc(nm(x.by))}` : ''}</small></span></a>
 <p><button type="button" data-lv="${x.id}" aria-pressed="${!!(mine && mine.liked)}" aria-label="Love it, ${up.length}">&#9829; ${up.length}</button><button type="button" data-nv="${x.id}" aria-pressed="${!!(mine && !mine.liked)}" aria-label="Not for me, ${dn.length}">Not for me${dn.length ? ` ${dn.length}` : ''}</button><button type="button" data-cm="${x.id}" aria-label="Notes, ${nc}">&#128172; ${nc}</button>${own || x.by === user.id ? `<button type="button" data-rm="${x.id}" aria-label="Remove ${H.esc(x.n)}">&#10005;</button>` : ''}</p>
 ${up.length || dn.length ? `<small class="clw">${up.length ? `Loved by ${H.esc(list(up.map(l => l.user_id)))}` : ''}${up.length && dn.length ? '. ' : ''}${dn.length ? `Not for ${H.esc(list(dn.map(l => l.user_id)))}` : ''}</small>` : ''}</div>`).join('')}</div>
-<b class="evq">Board chat</b>
-<div class="clc">${msgs.length ? msgs.map(m => `<p class="${m.user_id === user.id ? 'me' : ''}"><b>${H.esc(nm(m.user_id))}</b><span>${H.esc(m.body)}</span></p>`).join('') : '<p class="small soft" style="border:0;background:none;text-align:center">Say something to get it started.</p>'}</div>
-<form class="clm" data-chat><input data-k="chat" maxlength="500" placeholder="Message the board" aria-label="Message the board" autocomplete="off"><button>Send</button></form>
 <p class="small soft" style="text-align:center;margin:0">Signed in as ${H.esc(nick || 'you')}. <button type="button" class="quiet" data-out>Sign out</button></p>`}
 <p class="small soft" style="text-align:center;margin:0">Bookings happen on GetYourGuide and are real. We may earn from them. Prices are the lowest we found and can change.</p></div>
 ${rows.length ? '<div class="bdbar"><button type="button" class="bds" data-inv>Invite</button><button type="button" class="bdk" data-book>Book it all</button></div>' : ''}`;
@@ -197,14 +218,12 @@ ${rows.length ? '<div class="bdbar"><button type="button" class="bds" data-inv>I
       if (r.error) toast(say(r.error)); H.buzz(15); load();
     };
     const post = async body => { const r = await sb.from('messages').insert({ plan_id: pid, body: String(body).slice(0, 500) }); if (r.error) toast(say(r.error)); load(); };
+    const line = m => ({ me: m.user_id === user.id, id: m.user_id, n: nm(m.user_id), x: m.body });
     const notes = id => {
       const x = items.find(i => i.id === id); if (!x) return;
-      const body = () => { const L = coms.filter(c => c.item_id === id); return `<div class="clc">${L.length ? L.map(c => `<p class="${c.user_id === user.id ? 'me' : ''}"><b>${H.esc(nm(c.user_id))}</b><span>${H.esc(c.body)}</span></p>`).join('') : '<p class="small soft" style="border:0;background:none;text-align:center">No notes yet. What do you think of this one?</p>'}</div>`; };
-      const s = sheet(x.name, `<div data-list>${body()}</div><form class="clm"><input maxlength="500" placeholder="Add a note" aria-label="Add a note" autocomplete="off"><button>Send</button></form>`);
-      const re = () => { const l = s.querySelector('[data-list]'); if (l) l.innerHTML = body(); };
-      d.addEventListener('clload', re); s.addEventListener('close', () => d.removeEventListener('clload', re));
-      s.addEventListener('submit', async e => { e.preventDefault(); const i = s.querySelector('input'), t = i.value.trim(); if (!t) return; i.value = ''; const r = await sb.from('plan_item_comments').insert({ plan_id: pid, item_id: id, body: t.slice(0, 500) }); if (r.error) toast(say(r.error)); load(); });
+      talk(x.name, ['Yes to this', 'Not for me', 'How much is it?', 'Which day?'], () => coms.filter(c => c.item_id === id).map(line), async t => { const r = await sb.from('plan_item_comments').insert({ plan_id: pid, item_id: id, body: t }); if (r.error) toast(say(r.error)); load(); }, d);
     };
+    const chat = () => talk(`${b.n} chat`, ['Love these', "I'm in", 'Which day works?', 'Not sure yet'], () => msgs.map(line), post, d);
     const add = () => {
       const K = H.bdKey(b.n), I = H.IDEAS[K]; if (!I) return;
       const have = new Set(items.map(i => i.url)), body = () => I.L.map((a, j) => [H.bdIt(K, j), j]).filter(([x]) => !have.has(H.bdU(x).split('?')[0])).map(([x, j]) => `<div class="cli"><a data-rl="gyg" href="${H.bdU(x)}" target="_blank" rel="noopener sponsored">${H.bdPic(x)}<span><b>${H.esc(x.n)}</b><small>From $${x.p}${x.d ? `, ${H.esc(x.d)}` : ''}</small></span></a><p><button type="button" data-plus="${j}">Add to the board</button></p></div>`).join('') || '<p class="bd0">Everything we have is already on the board.</p>';
@@ -223,12 +242,12 @@ ${rows.length ? '<div class="bdbar"><button type="button" class="bds" data-inv>I
       if (t = q('nv')) return react(+t.dataset.nv, false);
       if (t = q('cm')) return notes(+t.dataset.cm);
       if (t = q('rm')) { const r = await sb.from('plan_items').delete().eq('id', +t.dataset.rm); if (r.error) toast(say(r.error)); return load(); }
+      if (q('chat')) return chat();
       if (q('inv')) return invite(b, post);
       if (q('add')) return add();
       if (q('book')) return H.bdBook(b);
       if (q('out')) { await sb.auth.signOut(); user = null; nick = ''; d.close(); toast('Signed out.'); }
     });
-    d.addEventListener('submit', e => { if (!e.target.matches('[data-chat]')) return; e.preventDefault(); const i = d.querySelector('[data-k="chat"]'), t = i.value.trim(); if (!t) return; i.value = ''; post(t); });
     d.addEventListener('close', () => { clearInterval(timer); try { chan && sb.removeChannel(chan); } catch { } d.remove(); H.draw(); });
     document.body.append(d); paint(); d.showModal(); d.scrollTop = 0;
     await load();
