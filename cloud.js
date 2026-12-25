@@ -48,7 +48,7 @@
   const toast = t => {
     document.querySelector('.clt')?.remove();
     const d = document.createElement('div'); d.className = 'clt'; d.setAttribute('role', 'status'); d.textContent = t;
-    (document.querySelector('dialog[open]:last-of-type') || document.body).append(d); setTimeout(() => d.remove(), 3500);
+    ([...document.querySelectorAll('dialog:modal')].pop() || document.body).append(d); setTimeout(() => d.remove(), 6000);
   };
   const sheet = (label, html) => {
     const d = document.createElement('dialog'); d.className = 'sheet wsh tall pst cls'; d.setAttribute('aria-label', label);
