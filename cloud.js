@@ -182,7 +182,7 @@
 <div class="cll">${rows.map(({ x, up, dn, mine, nc }) => `<div class="cli"><a data-rl="gyg" href="${H.esc(x.u)}?partner_id=${H.GYG}&cmp=board" target="_blank" rel="noopener sponsored">${H.bdPic(x)}<span><b>${H.esc(x.n)}</b><small>${x.p ? `From $${x.p}` : 'See the price'}${x.by && x.by !== P.owner_id ? `, added by ${H.esc(nm(x.by))}` : ''}</small></span></a>
 <p><button type="button" data-lv="${x.id}" aria-pressed="${!!(mine && mine.liked)}" aria-label="Love it, ${up.length}">&#9829; ${up.length}</button><button type="button" data-nv="${x.id}" aria-pressed="${!!(mine && !mine.liked)}" aria-label="Not for me, ${dn.length}">Not for me${dn.length ? ` ${dn.length}` : ''}</button><button type="button" data-cm="${x.id}" aria-label="Notes, ${nc}">&#128172; ${nc}</button>${own || x.by === user.id ? `<button type="button" data-rm="${x.id}" aria-label="Remove ${H.esc(x.n)}">&#10005;</button>` : ''}</p>
 ${up.length || dn.length ? `<small class="clw">${up.length ? `Loved by ${H.esc(list(up.map(l => l.user_id)))}` : ''}${up.length && dn.length ? '. ' : ''}${dn.length ? `Not for ${H.esc(list(dn.map(l => l.user_id)))}` : ''}</small>` : ''}</div>`).join('')}</div>
-<p class="small soft" style="text-align:center;margin:0">Signed in as ${H.esc(nick || 'you')}. <button type="button" class="quiet" data-out>Sign out</button></p>`}
+<p class="small soft" style="text-align:center;margin:0">Signed in as ${H.esc(nick || 'you')}. <button type="button" class="quiet" data-out>Sign out</button> <button type="button" class="quiet" data-del>Delete my account</button></p>`}
 <p class="small soft" style="text-align:center;margin:0">Bookings happen on GetYourGuide and are real. We may earn from them. Prices are the lowest we found and can change.</p></div>
 ${rows.length ? '<div class="bdbar"><button type="button" class="bds" data-inv>Invite</button><button type="button" class="bdk" data-book>Book it all</button></div>' : ''}`;
       for (const k in keepV) { const el = d.querySelector(`[data-k="${k}"]`); if (el) { el.value = keepV[k]; if (act === k) el.focus(); } }
@@ -246,6 +246,17 @@ ${rows.length ? '<div class="bdbar"><button type="button" class="bds" data-inv>I
       if (q('inv')) return invite(b, post);
       if (q('add')) return add();
       if (q('book')) return H.bdBook(b);
+      if (q('del')) {
+        const s2 = sheet('Delete my account', `<p style="text-align:center;margin:0">This deletes your sign-in, your nickname, the boards you shared with their chat, and your hearts and notes on friends' boards. It can't be undone.</p><p class="small soft" style="text-align:center;margin:0">Boards saved on this phone stay on this phone. Activities you added to a friend's board stay there without your name.</p><button type="button" class="go" data-yes>Delete my account for good</button><button type="button" class="quiet" data-x style="justify-self:center">Keep my account</button><p class="shp" role="status"></p>`);
+        s2.addEventListener('click', async ev => {
+          if (!ev.target.closest('[data-yes]')) return; const st = s2.querySelector('.shp'); st.textContent = 'One moment';
+          const r = await sb.rpc('delete_my_account'); if (r.error) { st.textContent = say(r.error); return; }
+          try { await sb.auth.signOut(); } catch { }
+          user = null; nick = ''; H.BRD.forEach(x => { delete x.pid; delete x.code; }); H.bdKeep();
+          s2.close(); d.close(); toast('Your account is deleted.');
+        });
+        return;
+      }
       if (q('out')) { await sb.auth.signOut(); user = null; nick = ''; d.close(); toast('Signed out.'); }
     });
     d.addEventListener('close', () => { clearInterval(timer); try { chan && sb.removeChannel(chan); } catch { } d.remove(); H.draw(); });
